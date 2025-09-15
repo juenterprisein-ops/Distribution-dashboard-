@@ -1,0 +1,658 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JU Enterprise - Dashboard</title>
+  <style>
+    :root{--primary:#004aad;--muted:#f0f4fb}
+    *{box-sizing:border-box}
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f7f9fc;color:#222}
+    /* Header */
+    header{background:var(--primary);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;position:relative}
+    header img.logo{height:40px}
+    header h1{margin:0;font-size:20px;flex:1}
+    .header-controls{display:flex;align-items:center;gap:12px}
+    .searchbar{width:420px;position:relative}
+    .searchbar input{width:100%;padding:8px 10px;border-radius:6px;border:0}
+    .suggestions{position:absolute;top:38px;left:0;right:0;background:#fff;border:1px solid #ddd;border-radius:6px;max-height:220px;overflow:auto;z-index:1200;display:none}
+    .suggestions div{padding:8px;cursor:pointer}
+    .suggestions div:hover{background:#f4f4f4}
+    .profile-btn{cursor:pointer;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.08)}
+    /* Drawer (profile) */
+    #profile-drawer{position:absolute;right:12px;width:260px;background:#fff;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.15);padding:12px;display:none;z-index:1300}
+    #profile-drawer img{width:64px;height:64px;border-radius:50%;display:block;margin:0 auto 8px}
+    #profile-drawer .meta{text-align:center;margin-bottom:8px}
+    #profile-drawer button{width:100%;padding:8px;border-radius:6px;border:0;background:var(--primary);color:#fff;cursor:pointer}
+    /* Layout */
+    nav{background:#e8f0fe;padding:10px;display:flex;gap:8px;flex-wrap:wrap}
+    nav button{padding:8px 12px;border-radius:8px;border:0;background:var(--primary);color:#fff;cursor:pointer}
+    main{padding:18px}
+    section{display:none}
+    section.active{display:block}
+    .card{background:#fff;padding:14px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.06);margin-bottom:16px}
+    input,select,textarea,button.action{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #ddd}
+    button.action{background:var(--primary);color:#fff;border:0;cursor:pointer}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    ul{padding-left:18px}
+    .small{width:auto;padding:6px 10px}
+    .inline{display:inline-block;width:auto}
+    .top-right-note{font-size:13px;color:#444;text-align:right}
+    /* Login screen overlay */
+    #login-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#004aad,#00337a);z-index:2000}
+    #login-box{background:#fff;padding:28px;border-radius:12px;width:360px;box-shadow:0 10px 30px rgba(0,0,0,0.25);text-align:center}
+    #login-box h2{margin:0 0 8px}
+    #login-box input{width:95%;margin:8px auto;padding:10px;border-radius:8px;border:1px solid #ddd}
+    #login-box .link{color:var(--primary);cursor:pointer}
+    .error{color:#b00020;margin-top:6px}
+    /* small responsive */
+    @media (max-width:720px){
+      .searchbar{width:180px}
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN / REGISTER -->
+<div id="login-screen">
+  <div id="login-box">
+    <img src="JU_ENTERPRISE_LOGO.png" alt="logo" style="height:64px;margin-bottom:8px">
+    <h2>JU Enterprise</h2>
+
+    <div id="auth-forms">
+      <!-- Login form -->
+      <div id="login-form">
+        <input id="login-email" placeholder="Email" type="email">
+        <input id="login-password" placeholder="Password" type="password">
+        <button class="action" id="login-btn">Login</button>
+        <p style="margin:8px 0;font-size:14px">or <span class="link" id="show-register">Create account</span></p>
+        <p class="error" id="login-error"></p>
+      </div>
+
+      <!-- Register form (hidden) -->
+      <div id="register-form" style="display:none">
+        <input id="reg-email" placeholder="Email">
+        <input id="reg-password" placeholder="Password (6+ chars)" type="password">
+        <input id="reg-name" placeholder="Your Name">
+        <button class="action" id="register-btn">Register</button>
+        <p style="margin:8px 0;font-size:14px"><span class="link" id="show-login">Back to login</span></p>
+        <p class="error" id="reg-error"></p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="JU_ENTERPRISE_LOGO.png" class="logo" alt="logo">
+    <h1>JU Enterprise Dashboard</h1>
+  </div>
+
+  <div class="header-controls">
+    <div class="searchbar">
+      <input id="global-search" placeholder="Search stores, products, orders... (type and wait)">
+      <div id="suggestions" class="suggestions" role="listbox"></div>
+    </div>
+
+    <div class="profile-btn" id="profile-btn">Profile ▾</div>
+    <div id="profile-drawer" aria-hidden="true">
+      <img id="profile-pic" src="JU_ENTERPRISE_LOGO.png" alt="profile">
+      <div class="meta">
+        <div id="profile-email">email@example.com</div>
+        <div id="profile-role">Admin</div>
+      </div>
+      <button id="logout-btn">Logout</button>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button data-section="summary">Summary</button>
+  <button data-section="stores">Stores</button>
+  <button data-section="products">Products</button>
+  <button data-section="orders">Orders</button>
+  <button data-section="deliveries">Deliveries</button>
+  <button data-section="finance">Finance</button>
+  <div style="flex:1"></div>
+  <div class="top-right-note" id="user-note"></div>
+</nav>
+
+<main>
+  <!-- SUMMARY -->
+  <section id="summary" class="active">
+    <div class="card">
+      <h3>Revenue & Stock</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:260px"><canvas id="revenueChart" height="120"></canvas></div>
+        <div style="flex:1;min-width:260px"><canvas id="stockChart" height="120"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STORES -->
+  <section id="stores">
+    <div class="card">
+      <h3>Add Store</h3>
+      <div class="two-col">
+        <input id="storeName" placeholder="Store name">
+        <input id="storePhone" placeholder="Phone">
+      </div>
+      <input id="storeGSTIN" placeholder="GSTIN (optional)">
+      <textarea id="storeAddress" placeholder="Address" rows="2" style="width:100%;"></textarea>
+      <button class="action" id="addStoreBtn">Add Store</button>
+      <p id="store-msg" style="color:green;margin-top:6px"></p>
+    </div>
+
+    <div class="card">
+      <h3>Store List</h3>
+      <ul id="storeList"></ul>
+    </div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="products">
+    <div class="card">
+      <h3>Add Product</h3>
+      <input id="productName" placeholder="Product name">
+      <div class="two-col">
+        <input id="productPrice" placeholder="Price">
+        <input id="productStock" placeholder="Stock quantity">
+      </div>
+      <button class="action" id="addProductBtn">Add Product</button>
+      <p id="product-msg" style="color:green;margin-top:6px"></p>
+    </div>
+
+    <div class="card">
+      <h3>Product List</h3>
+      <ul id="productList"></ul>
+    </div>
+  </section>
+
+  <!-- ORDERS -->
+  <section id="orders">
+    <div class="card">
+      <h3>Place Order</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="orderStore" style="min-width:200px"></select>
+        <select id="orderProduct" style="min-width:200px"></select>
+        <input id="orderQty" placeholder="Quantity" style="width:120px">
+        <input id="orderGST" placeholder="GST %" style="width:120px" value="18">
+        <button class="action" id="placeOrderBtn" style="width:auto">Place Order</button>
+      </div>
+      <p id="order-msg" style="color:green;margin-top:6px"></p>
+    </div>
+
+    <div class="card">
+      <h3>Orders</h3>
+      <ul id="orderList"></ul>
+    </div>
+  </section>
+
+  <!-- DELIVERIES -->
+  <section id="deliveries">
+    <div class="card">
+      <h3>Update Delivery</h3>
+      <select id="deliveryOrder" style="min-width:320px"></select>
+      <select id="deliveryStatus" style="min-width:160px">
+        <option>Pending</option>
+        <option>Shipped</option>
+        <option>Delivered</option>
+      </select>
+      <button class="action" id="updateDeliveryBtn" style="width:auto;margin-top:8px">Update Delivery</button>
+    </div>
+
+    <div class="card">
+      <h3>Delivery List</h3>
+      <ul id="deliveryList"></ul>
+    </div>
+  </section>
+
+  <!-- FINANCE -->
+  <section id="finance">
+    <div class="card">
+      <h3>Finance</h3>
+      <button class="action" id="exportFinanceBtn">Export Orders as Excel</button>
+      <p style="margin-top:8px">Orders (Net)</p>
+      <ul id="financeList"></ul>
+    </div>
+  </section>
+</main>
+
+<!-- Libraries -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+/* ==========================
+   Firebase init (your config)
+   ========================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCd7SVsdxN_lUUEcWcDdQ4ALtHv5gu2QQY",
+  authDomain: "distribution-business-52ece.firebaseapp.com",
+  projectId: "distribution-business-52ece",
+  storageBucket: "distribution-business-52ece.firebasestorage.app",
+  messagingSenderId: "63606443766",
+  appId: "1:63606443766:web:2223ca448b5313760526d7",
+  measurementId: "G-HLWFB9ELR4"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* ==========================
+   UI helpers and variables
+   ========================== */
+const loginScreen = document.getElementById('login-screen');
+const loginBtn = document.getElementById('login-btn');
+const registerBtn = document.getElementById('register-btn');
+const showRegister = document.getElementById('show-register');
+const showLogin = document.getElementById('show-login');
+const loginError = document.getElementById('login-error');
+const regError = document.getElementById('reg-error');
+const profileBtn = document.getElementById('profile-btn');
+const profileDrawer = document.getElementById('profile-drawer');
+const profileEmail = document.getElementById('profile-email');
+const profilePic = document.getElementById('profile-pic');
+const logoutBtn = document.getElementById('logout-btn');
+
+const suggestionsBox = document.getElementById('suggestions');
+let revenueChart=null, stockChart=null;
+
+/* ==========================
+   Auth: register / login
+   ========================== */
+showRegister.addEventListener('click', ()=> {
+  document.getElementById('login-form').style.display='none';
+  document.getElementById('register-form').style.display='block';
+  loginError.textContent=''; regError.textContent='';
+});
+showLogin.addEventListener('click', ()=> {
+  document.getElementById('register-form').style.display='none';
+  document.getElementById('login-form').style.display='block';
+  loginError.textContent=''; regError.textContent='';
+});
+
+// Register
+registerBtn && registerBtn.addEventListener('click', async () => {
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-password').value;
+  const name  = document.getElementById('reg-name').value.trim();
+  regError.textContent='';
+  if(!email || !pass || pass.length < 6){ regError.textContent = "Enter valid email & password (6+ chars)"; return; }
+  try {
+    const res = await auth.createUserWithEmailAndPassword(email, pass);
+    // save profile in users collection
+    await db.collection('users').doc(res.user.uid).set({email,name,role:'Admin',created:firebase.firestore.FieldValue.serverTimestamp()});
+    console.log('Registered & saved profile', res.user.uid);
+    // auth state change will show dashboard
+  } catch(e){
+    console.error(e); regError.textContent = e.message || 'Registration failed';
+  }
+});
+
+// Login
+loginBtn.addEventListener('click', async () => {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-password').value;
+  loginError.textContent='';
+  if(!email || !pass){ loginError.textContent='Enter credentials'; return; }
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+    console.log('Login successful');
+  } catch(e){
+    console.error(e); loginError.textContent = e.message || 'Login failed';
+  }
+});
+
+// Logout
+logoutBtn.addEventListener('click', ()=> auth.signOut());
+
+/* ==========================
+   Auth state handling
+   ========================== */
+auth.onAuthStateChanged(async user => {
+  if(user){
+    // show dashboard
+    loginScreen.style.display='none';
+    // set profile
+    profileEmail.textContent = user.email || user.displayName || 'User';
+    if(user.photoURL) profilePic.src = user.photoURL;
+    document.getElementById('user-note').innerText = `Signed in as ${user.email}`;
+    await loadAll(); // load stores/products/orders
+  } else {
+    loginScreen.style.display='flex';
+    document.getElementById('user-note').innerText = 'Not signed in';
+    // hide drawer if open
+    profileDrawer.style.display='none';
+  }
+});
+
+/* ==========================
+   Drawer toggle & click-away
+   ========================== */
+profileBtn.addEventListener('click', () => {
+  // position under header
+  const headerHeight = document.querySelector('header').offsetHeight;
+  profileDrawer.style.top = (headerHeight + 8) + 'px';
+  profileDrawer.style.display = profileDrawer.style.display==='block' ? 'none' : 'block';
+});
+document.addEventListener('click', (ev) => {
+  if(!profileDrawer.contains(ev.target) && !profileBtn.contains(ev.target)) profileDrawer.style.display='none';
+});
+
+/* ==========================
+   Navigation
+   ========================== */
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=> {
+    const sec = btn.dataset.section;
+    document.querySelectorAll('main section').forEach(s=> s.classList.remove('active'));
+    document.getElementById(sec).classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+});
+
+/* ==========================
+   Add Store / Product / Order / Delivery
+   ========================== */
+document.getElementById('addStoreBtn').addEventListener('click', addStore);
+document.getElementById('addProductBtn').addEventListener('click', addProduct);
+document.getElementById('placeOrderBtn').addEventListener('click', placeOrder);
+document.getElementById('updateDeliveryBtn').addEventListener('click', updateDelivery);
+document.getElementById('exportFinanceBtn').addEventListener('click', exportFinance);
+
+/* Add Store */
+async function addStore(){
+  const name = document.getElementById('storeName').value.trim();
+  if(!name){ alert('Enter store name'); return; }
+  const store = {
+    code: 'STO-'+Math.floor(1000+Math.random()*9000),
+    name,
+    address: document.getElementById('storeAddress').value.trim(),
+    gstin: document.getElementById('storeGSTIN').value.trim(),
+    phone: document.getElementById('storePhone').value.trim(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  try {
+    const ref = await db.collection('stores').add(store);
+    console.log('Store added:', ref.id);
+    document.getElementById('store-msg').textContent = 'Store added';
+    clearStoreForm();
+    await loadStores();
+  } catch (e) { console.error('addStore error', e); alert('Error adding store: '+e.message); }
+}
+function clearStoreForm(){
+  document.getElementById('storeName').value='';
+  document.getElementById('storeAddress').value='';
+  document.getElementById('storeGSTIN').value='';
+  document.getElementById('storePhone').value='';
+  setTimeout(()=>document.getElementById('store-msg').textContent='',2500);
+}
+
+/* Add Product */
+async function addProduct(){
+  const name = document.getElementById('productName').value.trim();
+  if(!name){ alert('Enter product name'); return; }
+  const prod = {
+    code: name.substring(0,3).toUpperCase()+'-'+Math.floor(1000+Math.random()*9000),
+    name,
+    price: Number(document.getElementById('productPrice').value) || 0,
+    stock: Number(document.getElementById('productStock').value) || 0,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  try {
+    const ref = await db.collection('products').add(prod);
+    console.log('Product added', ref.id);
+    document.getElementById('product-msg').textContent='Product added';
+    clearProductForm();
+    await loadProducts();
+  } catch(e){ console.error(e); alert('Error adding product: '+e.message); }
+}
+function clearProductForm(){
+  document.getElementById('productName').value='';
+  document.getElementById('productPrice').value='';
+  document.getElementById('productStock').value='';
+  setTimeout(()=>document.getElementById('product-msg').textContent='',2500);
+}
+
+/* Place Order */
+async function placeOrder(){
+  const storeId = document.getElementById('orderStore').value;
+  const prodId  = document.getElementById('orderProduct').value;
+  const qty     = Number(document.getElementById('orderQty').value);
+  const gstPerc = Number(document.getElementById('orderGST').value) || 0;
+  if(!storeId || !prodId || !qty || qty <= 0){ alert('Select store, product and enter qty'); return; }
+
+  try {
+    const storeDoc = await db.collection('stores').doc(storeId).get();
+    const prodDoc  = await db.collection('products').doc(prodId).get();
+    if(!storeDoc.exists || !prodDoc.exists){ alert('Store or Product not found'); return; }
+    const store = storeDoc.data();
+    const prod  = prodDoc.data();
+    if(qty > prod.stock){ alert('Not enough stock'); return; }
+
+    const total = prod.price * qty;
+    const gstAmt = total * gstPerc / 100;
+    const net = total + gstAmt;
+    const order = {
+      storeId, productId: prodId,
+      storeName: store.name, productName: prod.name,
+      qty, total, gst: gstPerc, gstAmt, net,
+      status:'Pending', createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    const orderRef = await db.collection('orders').add(order);
+    // reduce stock
+    await db.collection('products').doc(prodId).update({ stock: (prod.stock - qty) });
+    console.log('Order placed', orderRef.id);
+    document.getElementById('order-msg').textContent='Order placed';
+    generateInvoicePDF(order, orderRef.id);
+    document.getElementById('orderQty').value='';
+    setTimeout(()=>document.getElementById('order-msg').textContent='',2500);
+    await loadAll();
+  } catch(e){ console.error('placeOrder error', e); alert('Error placing order: '+e.message); }
+}
+
+/* Update Delivery status */
+async function updateDelivery(){
+  const orderId = document.getElementById('deliveryOrder').value;
+  const status  = document.getElementById('deliveryStatus').value;
+  if(!orderId){ alert('Select an order'); return; }
+  try {
+    await db.collection('orders').doc(orderId).update({ status });
+    console.log('Order status updated', orderId, status);
+    await loadAll();
+  } catch(e){ console.error('updateDelivery error', e); alert('Error updating delivery: '+e.message); }
+}
+
+/* Export Finance -> Excel */
+async function exportFinance(){
+  try {
+    const snap = await db.collection('orders').get();
+    const data = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Orders');
+    XLSX.writeFile(wb, 'orders_finance.xlsx');
+  } catch(e){ console.error('exportFinance', e); alert('Export failed: '+e.message); }
+}
+
+/* ==========================
+   Load helpers (stores/products/orders) and render
+   ========================== */
+async function loadStores(){
+  try {
+    const snap = await db.collection('stores').orderBy('name').get();
+    const ul = document.getElementById('storeList');
+    const sel = document.getElementById('orderStore');
+    ul.innerHTML=''; sel.innerHTML='<option value="">Select store</option>';
+    snap.forEach(doc=>{
+      const d = doc.data();
+      const li = document.createElement('li');
+      li.textContent = `${d.code || ''} ${d.name} — ${d.phone || ''}`;
+      ul.appendChild(li);
+      const opt = document.createElement('option'); opt.value = doc.id; opt.textContent = d.name; sel.appendChild(opt);
+    });
+  } catch(e){ console.error('loadStores', e); }
+}
+
+async function loadProducts(){
+  try {
+    const snap = await db.collection('products').orderBy('name').get();
+    const ul = document.getElementById('productList');
+    const sel = document.getElementById('orderProduct');
+    ul.innerHTML=''; sel.innerHTML='<option value="">Select product</option>';
+    snap.forEach(doc=>{
+      const d = doc.data();
+      const li = document.createElement('li');
+      li.textContent = `${d.code || ''} ${d.name} — Price: ${d.price || 0} — Stock: ${d.stock || 0}`;
+      ul.appendChild(li);
+      const opt = document.createElement('option'); opt.value = doc.id; opt.textContent = `${d.name} (Stock:${d.stock||0})`; sel.appendChild(opt);
+    });
+  } catch(e){ console.error('loadProducts', e); }
+}
+
+async function loadOrders(){
+  try {
+    const snap = await db.collection('orders').orderBy('createdAt','desc').get();
+    const ul = document.getElementById('orderList');
+    const delSel = document.getElementById('deliveryOrder');
+    const fin = document.getElementById('financeList');
+    const delList = document.getElementById('deliveryList');
+    ul.innerHTML=''; delSel.innerHTML='<option value="">Select order</option>'; fin.innerHTML=''; delList.innerHTML='';
+    let revenue = 0;
+    snap.forEach(doc=>{
+      const d = doc.data();
+      revenue += Number(d.net || 0);
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>${d.storeName}</strong> — ${d.productName} x${d.qty} — ${d.status} — Net: ${d.net || 0}
+        <button class="small inline" data-order="${doc.id}">Invoice</button>`;
+      // invoice button
+      li.querySelector('button').addEventListener('click', ()=> generateInvoicePDF(d, doc.id));
+      ul.appendChild(li);
+
+      // delivery dropdown
+      const opt = document.createElement('option'); opt.value = doc.id; opt.textContent = `${d.productName} (${d.status})`; delSel.appendChild(opt);
+
+      // finance list
+      const finLi = document.createElement('li'); finLi.textContent = `${d.storeName} - Net: ${d.net || 0}`; fin.appendChild(finLi);
+
+      // delivery list
+      const dl = document.createElement('li'); dl.textContent = `${d.storeName} | ${d.productName} | ${d.qty} | ${d.status}`; delList.appendChild(dl);
+    });
+    renderCharts(revenue);
+  } catch(e){ console.error('loadOrders', e); }
+}
+
+async function loadAll(){
+  await Promise.all([loadStores(), loadProducts(), loadOrders()]);
+}
+
+/* ==========================
+   Search suggestions (safe, no inline onclick)
+   ========================== */
+let searchTimer = null;
+const globalSearch = document.getElementById('global-search');
+globalSearch.addEventListener('input', (ev)=>{
+  const q = ev.target.value.trim().toLowerCase();
+  if(searchTimer) clearTimeout(searchTimer);
+  if(!q){ suggestionsBox.style.display='none'; return; }
+  searchTimer = setTimeout(()=> runSearch(q), 300);
+});
+
+async function runSearch(q){
+  suggestionsBox.innerHTML=''; suggestionsBox.style.display='none';
+  const results = [];
+  try {
+    const [storesSnap, productsSnap, ordersSnap] = await Promise.all([
+      db.collection('stores').get(),
+      db.collection('products').get(),
+      db.collection('orders').get()
+    ]);
+    storesSnap.forEach(d=>{ const n=d.data().name||''; if(n.toLowerCase().includes(q)) results.push({type:'Store', id:d.id, label:n}); });
+    productsSnap.forEach(d=>{ const n=d.data().name||''; if(n.toLowerCase().includes(q)) results.push({type:'Product', id:d.id, label:n}); });
+    ordersSnap.forEach(d=>{ const n=d.data().productName||''; if(n.toLowerCase().includes(q)) results.push({type:'Order', id:d.id, label:n}); });
+  } catch(e){ console.error('search error', e); }
+
+  if(results.length){
+    results.slice(0,30).forEach(r=>{
+      const div = document.createElement('div');
+      div.textContent = `${r.type}: ${r.label}`;
+      div.addEventListener('click', ()=> { handleSearchClick(r); });
+      suggestionsBox.appendChild(div);
+    });
+    suggestionsBox.style.display='block';
+  }
+}
+
+function handleSearchClick(r){
+  suggestionsBox.style.display='none';
+  if(r.type === 'Store') { document.querySelector('nav button[data-section="stores"]').click(); }
+  else if(r.type === 'Product') { document.querySelector('nav button[data-section="products"]').click(); }
+  else if(r.type === 'Order') { document.querySelector('nav button[data-section="orders"]').click(); }
+}
+
+/* ==========================
+   Charts (destroy old chart before re-create)
+   ========================== */
+function renderCharts(revenue){
+  // revenue chart
+  try {
+    if(revenueChart) revenueChart.destroy();
+    const ctx = document.getElementById('revenueChart').getContext('2d');
+    revenueChart = new Chart(ctx, { type:'bar', data:{ labels:['Revenue'], datasets:[{ label:'Revenue', data:[Number(revenue||0)] }] } });
+  } catch(e){ console.warn('revenue chart', e); }
+
+  // stock chart: show distribution of top products
+  (async ()=>{
+    try {
+      if(stockChart) stockChart.destroy();
+      const snap = await db.collection('products').get();
+      const labels=[], data=[];
+      snap.forEach(d=>{
+        const rec = d.data(); labels.push(rec.name); data.push(Number(rec.stock||0));
+      });
+      const ctx2 = document.getElementById('stockChart').getContext('2d');
+      stockChart = new Chart(ctx2, { type:'pie', data:{ labels, datasets:[{ data }] } });
+    } catch(e){ console.warn('stock chart', e); }
+  })();
+}
+
+/* ==========================
+   Invoice generation (jsPDF)
+   ========================== */
+function generateInvoicePDF(orderData, orderId){
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(14); doc.text("JU Enterprise - Invoice", 14, 18);
+    doc.setFontSize(11);
+    doc.text(`Invoice ID: ${orderId}`, 14, 28);
+    doc.text(`Store: ${orderData.storeName}`, 14, 36);
+    doc.text(`Product: ${orderData.productName}`, 14, 44);
+    doc.text(`Quantity: ${orderData.qty}`, 14, 52);
+    doc.text(`Total: ${orderData.total}`, 14, 60);
+    doc.text(`GST (${orderData.gst}%): ${orderData.gstAmt}`, 14, 68);
+    doc.text(`Net: ${orderData.net}`, 14, 76);
+    doc.save(`invoice_${orderId}.pdf`);
+    console.log('Invoice saved', orderId);
+  } catch(e){ console.error('generateInvoicePDF', e); alert('Invoice error: '+e.message); }
+}
+
+/* ==========================
+   Initial load (if logged in) - safe guard
+   ========================== */
+(async function init(){
+  // UI: hide dashboard until auth state resolved
+  document.getElementById('login-screen').style.display = 'flex';
+  // small safety: attempt to load data later when auth state triggers
+})();
+</script>
+</body>
+</html>
